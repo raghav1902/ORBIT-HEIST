@@ -25,7 +25,7 @@ If you don't — you steal crystals, build a heat multiplier, and climb a leader
 | | |
 |---|---|
 | Web (Itch.io) | [voidpixell.itch.io/orbit-heist](https://voidpixell.itch.io/orbit-heist) |
-| Y8 Games | [www.y8.com](https://www.y8.com) |
+| Y8 Games | [mr.y8.com/games/orbit_heist](https://mr.y8.com/games/orbit_heist) |
 | Android | coming soon |
 
 ---
