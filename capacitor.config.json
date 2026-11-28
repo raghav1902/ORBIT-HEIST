@@ -1,0 +1,21 @@
+{
+  "appId": "com.orbitheist.game",
+  "appName": "ORBIT HEIST",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "backgroundColor": "#050612",
+  "android": {
+    "backgroundColor": "#050612",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "backgroundColor": "#050612",
+      "showSpinner": false
+    }
+  }
+}
+

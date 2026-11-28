@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#050612" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="ORBIT HEIST — Tap to launch between glowing planets, steal energy crystals, ride black hole gravity, and survive endless deep space." />
+  <meta property="og:title" content="ORBIT HEIST" />
+  <meta property="og:description" content="2D endless neon orbital arcade survival game. Steal crystals, dodge asteroids, ride gravity." />
+  <meta property="og:type" content="website" />
+  <title>ORBIT HEIST</title>
+  <script>
+    if (typeof location !== 'undefined' && location.protocol && location.protocol.indexOf('http') === 0) {
+      var _mf = document.createElement('link');
+      _mf.rel = 'manifest';
+      _mf.href = 'manifest.json';
+      document.head.appendChild(_mf);
+    }
+  </script>
+  <link rel="icon" href="assets/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <script>
+    // Standalone previews use local game services. Load a portal SDK only on its host.
+    const portalHosts = [location.hostname];
+    const parents = window.parent === window ? [] : [document.referrer, ...Array.from(location.ancestorOrigins || [])];
+    for (const url of parents) {
+      try { portalHosts.push(new URL(url).hostname); } catch (_) {}
+    }
+    const onPortal = domain => portalHosts.some(host => host === domain || host.endsWith('.' + domain));
+    const portalScripts = {
+      y8: 'https://cdn.y8.com/minimal-sdk/2-0/y8.min.js',
+      crazygames: 'https://sdk.crazygames.com/crazygames-sdk-v3.js',
+    };
+    const portal = document.documentElement.hasAttribute('data-y8-build') && /^https?:$/.test(location.protocol) ? 'y8' :
+      onPortal('crazygames.com') || onPortal('crazygames.io') ? 'crazygames' :
+      ['y8.com','gamepost.com','pog.com','dollmania.com','videotime.com','4v4.com','4fun.com'].some(onPortal) ? 'y8' : '';
+    if (portal && portalScripts[portal]) {
+      const sdkScript = document.createElement('script');
+      sdkScript.src = portalScripts[portal];
+      window.orbitPortalReady = new Promise(resolve => {
+        sdkScript.onload = sdkScript.onerror = resolve;
+      });
+      document.head.appendChild(sdkScript);
+    }
+  </script>
+</head>
+<body>
+  <div class="viewport-shell">
+    <!-- DESKTOP LEFT COCKPIT CONSOLE -->
+    <aside id="desktop-hud-left" class="desktop-console desktop-left" aria-label="Flight Telemetry Console">
+      <div class="desktop-card glassmorphic">
+        <div class="card-header-row">
+          <span class="live-dot pulse"></span>
+          <span class="card-eyebrow">FLIGHT TELEMETRY</span>
+        </div>
+        <div class="desktop-telemetry-body">
+          <div class="telem-row">
+            <span class="telem-lbl">PILOT</span>
+            <span id="dt-pilot-callsign" class="telem-val cyan">ACE-01</span>
+          </div>
+          <div class="telem-row">
+            <span class="telem-lbl">CRAFT</span>
+            <span id="dt-craft-name" class="telem-val">NEON DART</span>
+          </div>
+          <div class="telem-row">
+            <span class="telem-lbl">VELOCITY</span>
+            <span id="dt-velocity" class="telem-val">520 KM/S</span>
+          </div>
+          <div class="telem-row">
+            <span class="telem-lbl">OVERDRIVE</span>
+            <span id="dt-heat-val" class="telem-val gold">1.0x</span>
+          </div>
+          <div class="telem-gauge-wrap">
+            <div class="gauge-label">
+              <span>HEAT CAPACITY</span>
+              <span id="dt-heat-pct">0%</span>
+            </div>
+            <div class="gauge-track">
+              <div id="dt-heat-fill" class="gauge-fill"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DESKTOP CONTROLS & HOTKEYS -->
+      <div class="desktop-card glassmorphic controls-card">
+        <div class="card-header-row">
+          <svg class="ui-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M6 7h.01M9 7h.01M12 7h.01M15 7h.01M6 10h.01M9 10h.01M12 10h.01M15 10h.01M7 13h6"/></svg>
+          <span class="card-eyebrow">DESKTOP CONTROLS</span>
+        </div>
+        <div class="hotkeys-list">
+          <div class="hotkey-item">
+            <div class="key-combo"><kbd class="k-badge">SPACE</kbd> / <kbd class="k-badge">CLICK</kbd></div>
+            <span class="key-desc">Slingshot Jump</span>
+          </div>
+          <div class="hotkey-item">
+            <div class="key-combo"><kbd class="k-badge">P</kbd> / <kbd class="k-badge">ESC</kbd></div>
+            <span class="key-desc">Tactical Pause</span>
+          </div>
+          <div class="hotkey-item">
+            <div class="key-combo"><kbd class="k-badge">F</kbd></div>
+            <span class="key-desc">Fullscreen</span>
+          </div>
+          <div class="hotkey-item">
+            <div class="key-combo"><kbd class="k-badge">M</kbd></div>
+            <span class="key-desc">Mute Audio</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <div id="game-stage" class="game-stage">
+      <canvas id="game-canvas" width="450" height="800" aria-label="Orbit Heist playfield"></canvas>
+      <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
+
+      <!-- MAIN MENU -->
+      <section id="screen-menu" class="overlay screen-menu">
+        <div class="menu-top-stats">
+          <div class="menu-top-left">
+            <button id="btn-pilot" class="stat-pill pilot-pill" aria-label="Pilot profile">
+              <span class="pilot-dot"></span>
+              <span id="menu-pilot-name" class="stat-val">ACE-01</span>
+            </button>
+            <div class="stat-pill best-pill">
+              <span class="stat-label">BEST</span>
+              <span id="menu-best-score" class="stat-val">0</span>
+            </div>
+          </div>
+          <div class="menu-top-right">
+            <div class="stat-pill crystal-pill">
+              <svg class="ui-svg crystal-svg" viewBox="0 0 16 16" aria-hidden="true">
+                <polygon points="8,1 14,8 8,15 2,8" fill="currentColor" opacity="0.22" stroke="currentColor" stroke-width="1.5"/>
+                <polygon points="8,3.6 11.4,8 8,12.4 4.6,8" fill="currentColor"/>
+              </svg>
+              <span id="menu-crystals" class="stat-val">0</span>
+            </div>
+            <button id="btn-ranks" class="btn-icon" aria-label="Leaderboard">
+              <svg class="ui-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 3h8v5a4 4 0 0 1-8 0V3z"/>
+                <path d="M6 5H3.5a1.5 1.5 0 0 0 0 3H6M14 5h2.5a1.5 1.5 0 0 1 0 3H14"/>
+                <path d="M10 12v3M7 17h6"/>
+              </svg>
+            </button>
+            <button id="btn-guide" class="btn-icon" aria-label="How to play">
+              <svg class="ui-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="10" cy="10" r="7.5"/>
+                <path d="M8 7.8a2.2 2.2 0 0 1 4.2.9c0 1.4-2.2 1.8-2.2 3"/>
+                <circle cx="10" cy="14.5" r="0.6" fill="currentColor"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="brand-block">
+          <div class="brand-emblem" aria-hidden="true">
+            <div class="emblem-ring"></div>
+            <div class="emblem-ring-inner"></div>
+            <div class="emblem-planet"></div>
+            <div class="emblem-dot"></div>
+          </div>
+          <h1 class="game-title">ORBIT<span>HEIST</span></h1>
+          <div class="subtitle-row">
+            <span class="sub-line"></span>
+            <p class="game-subtitle" data-i18n="subtitle">Launch toward the next orbit.</p>
+            <span class="sub-line"></span>
+          </div>
+        </div>
+
+        <div class="menu-actions menu-dock">
+          <button id="btn-play" class="btn-play">
+            <svg class="play-svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path d="M5.5 3.6a1 1 0 0 1 1.5-.86l9.6 5.9a1 1 0 0 1 0 1.72l-9.6 5.9a1 1 0 0 1-1.5-.86V3.6z"/>
+            </svg>
+            <span data-i18n="playEndless">PLAY ENDLESS</span>
+          </button>
+
+          <div id="endless-diff-row" class="endless-diff-row" role="group" aria-label="Endless difficulty">
+            <button class="diff-pill" data-endless-mode="chill">Chill <small>0.86×</small></button>
+            <button class="diff-pill active" data-endless-mode="arcade">Arcade <small>1×</small></button>
+            <button class="diff-pill" data-endless-mode="hyper">Hyper <small>2× ◆</small></button>
+          </div>
+
+          <details class="flight-options">
+            <summary data-i18n="flightOptions">Loadout &amp; boosters</summary>
+          <div class="menu-loadout-strip">
+            <button type="button" class="loadout-chip" data-loadout-tab="ships"><span class="gear-preview" id="preview-ship" aria-hidden="true"></span><small data-i18n="flightShip">Ship</small><span id="menu-loadout-ship">NEON DART</span></button>
+            <button type="button" class="loadout-chip skin-chip" data-loadout-tab="skins"><span class="gear-preview" id="preview-skin" aria-hidden="true"></span><small data-i18n="flightTrail">Trail</small><span id="menu-loadout-skin">PLASMA STREAM</span></button>
+            <button type="button" class="loadout-chip theme-chip" data-loadout-tab="themes"><span class="gear-preview" id="preview-theme" aria-hidden="true"></span><small data-i18n="flightSky">Sky</small><span id="menu-loadout-theme">DEEP VOID</span></button>
+          </div>
+
+          <h3 class="booster-heading" data-i18n="flightRunboosters">Run boosters</h3>
+          <div id="booster-select-strip" class="booster-select-strip" role="group" aria-label="Pre-flight Boosters">
+            <button type="button" class="booster-chip" data-booster="overdrive" title="Overdrive Start (15◆)">
+              <span class="booster-dot gold"></span><span class="booster-name">OVERDRIVE</span><span class="booster-cost">15◆</span>
+            </button>
+            <button type="button" class="booster-chip" data-booster="magnetSurge" title="Magnet Surge (12◆)">
+              <span class="booster-dot cyan"></span><span class="booster-name">MAGNET</span><span class="booster-cost">12◆</span>
+            </button>
+            <button type="button" class="booster-chip" data-booster="aegisSurge" title="Aegis Shield (18◆)">
+              <span class="booster-dot mint"></span><span class="booster-name">SHIELD</span><span class="booster-cost">18◆</span>
+            </button>
+          </div>
+
+          </details>
+
+          <button id="btn-levels" class="btn-secondary full btn-levels-cta">
+            <div class="levels-cta-row">
+              <span class="levels-cta-left">
+                <svg class="ui-svg levels-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="10,2.4 12.3,7.1 17.5,7.8 13.7,11.4 14.6,16.6 10,14.1 5.4,16.6 6.3,11.4 2.5,7.8 7.7,7.1"/>
+                </svg>
+                <span data-i18n="sectorLevels">SECTOR LEVELS</span>
+              </span>
+              <span id="menu-level-stars" class="levels-cta-stars">0 / 54 ★</span>
+            </div>
+            <div class="levels-cta-track" aria-hidden="true">
+              <div id="menu-level-bar" class="levels-cta-fill"></div>
+            </div>
+          </button>
+
+        </div>
+          <div class="menu-grid">
+            <button id="btn-hangar" class="btn-tile tile-cyan">
+              <span class="tile-icon-box">
+                <svg class="ui-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10 2.5 16 15.5 10 13 4 15.5z"/>
+                </svg>
+              </span>
+              <span class="tile-label" data-i18n="hangar">HANGAR</span>
+            </button>
+            <button id="btn-shop" class="btn-tile tile-gold">
+              <span class="tile-icon-box">
+                <svg class="ui-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="10,2.5 16.5,8 10,17.5 3.5,8"/>
+                  <path d="M3.5 8h13M10 2.5v15"/>
+                </svg>
+              </span>
+              <span class="tile-label" data-i18n="shop">SHOP</span>
+            </button>
+            <button id="btn-missions" class="btn-tile tile-magenta">
+              <span class="tile-icon-box">
+                <svg class="ui-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="10" cy="8.5" r="4.8"/>
+                  <path d="M7.5 12.8 6.5 17.5 10 15.6 13.5 17.5 12.5 12.8"/>
+                </svg>
+              </span>
+              <span class="tile-label" data-i18n="rewards">REWARDS</span>
+              <span id="mission-badge" class="badge hidden">1</span>
+            </button>
+            <button id="btn-settings" class="btn-tile tile-violet">
+              <span class="tile-icon-box">
+                <svg class="ui-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="10" cy="10" r="2.7"/>
+                  <path d="M10 2.6v1.8M10 15.6v1.8M4.8 4.8l1.3 1.3M13.9 13.9l1.3 1.3M2.6 10h1.8M15.6 10h1.8M4.8 15.2l1.3-1.3M13.9 6.1l1.3-1.3"/>
+                </svg>
+              </span>
+              <span class="tile-label" data-i18n="settings">SETTINGS</span>
+            </button>
+          </div>
+      </section>
+
+      <!-- GAMEPLAY HUD -->
+      <section id="screen-hud" class="overlay screen-hud hidden">
+        <div class="hud-bar">
+          <div class="hud-crystal-box"><small data-i18n="flightCrystals">Crystals</small>
+            <span class="crystal-gem">◆</span>
+            <span id="hud-crystals">0</span>
+          </div>
+          <div class="hud-score-box">
+            <small class="score-caption" data-i18n="flightScore">Score</small><div id="hud-score" class="hud-score">0</div>
+          </div>
+            <div id="hud-heat-wrap" class="hud-heat-wrap">
+              <small class="heat-caption" data-i18n="flightHeat">Heat</small>
+              <span id="hud-heat-mult" class="hud-heat-mult">x1</span>
+              <div class="hud-heat-track">
+                <div id="hud-heat-bar" class="hud-heat-fill"></div>
+              </div>
+            </div>
+          <button id="btn-pause" class="btn-icon" aria-label="Pause game"><span class="pause-bars" aria-hidden="true"></span></button>
+        </div>
+        <div class="hud-objectives">
+            <div id="hud-blitz-timer" class="hud-blitz-timer hidden">⏱ 30.0s</div>
+            <div id="hud-level-goal" class="hud-level-goal hidden"></div>
+            <div id="hud-level-progress-wrap" class="hud-level-track hidden">
+              <div id="hud-level-bar" class="hud-level-fill"></div>
+            </div>
+        </div>
+        <div id="hud-powerups" class="hud-powerups"></div>
+        <div id="desktop-space-hint" class="desktop-space-hint">
+          <kbd class="hud-kbd">SPACE</kbd> OR <kbd class="hud-kbd">L-CLICK</kbd> TO SLINGSHOT
+        </div>
+      </section>
+
+      <!-- PAUSE MODAL -->
+      <div id="modal-pause" class="modal-backdrop hidden">
+        <div class="modal-card compact">
+          <h2 class="modal-title" data-i18n="paused">PAUSED</h2>
+          <div class="modal-stack">
+            <button id="btn-resume" class="btn-primary full" data-i18n="resume">RESUME</button>
+            <button id="btn-pause-restart" class="btn-secondary full" data-i18n="restart">RESTART</button>
+            <button id="btn-pause-sound" class="btn-secondary full">SOUND: ON</button>
+            <button id="btn-pause-menu" class="btn-ghost full" data-i18n="mainMenu">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- QUICK PILOT NAME PROMPT (ON PLAY ENDLESS) -->
+      <div id="modal-pilot-name" class="modal-backdrop hidden">
+        <div class="modal-card compact">
+          <h2 class="modal-title">ENTER PILOT NAME</h2>
+          <p class="modal-subtitle">Your name and high score appear on Galactic Ranks</p>
+          <div class="modal-stack">
+            <input id="input-quick-name" class="pilot-input full" type="text" maxlength="14" autocomplete="nickname" placeholder="E.g. HULK" />
+            <div id="quick-name-err" class="pilot-auth-msg err hidden"></div>
+            <button id="btn-quick-name-launch" type="button" class="btn-primary full">SAVE &amp; PLAY ENDLESS</button>
+            <button id="btn-quick-name-cancel" type="button" class="btn-ghost full" data-close-modal>CANCEL</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- GAME OVER MODAL -->
+      <div id="modal-gameover" class="modal-backdrop hidden">
+        <div class="modal-card">
+          <div id="go-new-best" class="new-best-tag hidden">NEW RECORD!</div>
+          <h2 class="modal-title danger" data-i18n="runOver">RUN OVER</h2>
+          <p id="go-reason" class="modal-subtitle">Lost in Deep Space</p>
+
+          <div class="go-stats-grid">
+            <div class="go-stat">
+              <span class="go-stat-label">YOUR SCORE</span>
+              <span id="go-score" class="go-stat-val">0</span>
+            </div>
+            <div class="go-stat">
+              <span class="go-stat-label">BEST SCORE</span>
+              <span id="go-best" class="go-stat-val cyan">0</span>
+            </div>
+            <div class="go-stat wide">
+              <span class="go-stat-label">CRYSTALS STOLEN</span>
+              <span id="go-crystals" class="go-stat-val gold">+0</span>
+            </div>
+          </div>
+
+          <div id="go-highlights" class="go-highlights hidden"></div>
+
+          <div id="go-unlock-box" class="go-unlock-box">
+            <div class="go-unlock-row">
+              <span id="go-unlock-label">NEXT SHIP</span>
+              <span id="go-unlock-count">0 / 35 ◆</span>
+            </div>
+            <div class="mission-bar-wrap">
+              <div id="go-unlock-bar" class="mission-bar"></div>
+            </div>
+          </div>
+
+          <div class="modal-stack">
+            <button id="btn-retry" class="btn-primary full" data-i18n="retry">RETRY</button>
+            <button id="btn-go-menu" class="btn-ghost full" data-i18n="mainMenu">MAIN MENU</button>
+            <button id="btn-revive" class="btn-gold full">▶ REVIVE (REWARDED AD)</button>
+            <button id="btn-double-crystals" class="btn-secondary full hidden">◆ 2X CRYSTALS (AD)</button>
+            <button id="btn-share-score" class="btn-secondary full share-score-btn">Share score</button>
+            <div id="go-share-fallback" class="share-fallback-row hidden">
+              <input id="input-share-fallback" type="text" readonly class="pilot-input share-fallback-input" aria-label="Share score text" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SIMULATED REWARDED AD MODAL (CYBER CORE RECHARGE) -->
+      <div id="modal-ad" class="modal-backdrop hidden">
+        <div class="modal-card compact ad-modal-card">
+          <div class="ad-radar-core" aria-hidden="true">
+            <div class="ad-pulse-ring"></div>
+            <div class="ad-pulse-ring inner"></div>
+            <div class="ad-energy-orb">
+              <svg class="ad-orb-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+              </svg>
+            </div>
+          </div>
+          <div class="ad-tag">QUANTUM OVERDRIVE TRANSMISSION</div>
+          <h2 class="modal-title ad-title">RECHARGING WARP CORE</h2>
+          <p class="modal-subtitle ad-subtitle">Shield ready in <span id="ad-countdown" class="ad-countdown-highlight">3s</span></p>
+          <div class="ad-progress-track">
+            <div id="ad-progress-bar" class="ad-progress-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LEVEL CLEAR MODAL -->
+      <div id="modal-levelclear" class="modal-backdrop hidden">
+        <div class="modal-card">
+          <div class="new-best-tag">SECTOR CLEARED!</div>
+          <h2 id="lc-level-name" class="modal-title">LEVEL 1</h2>
+          <div id="lc-stars" class="lc-stars">★ ★ ★</div>
+          <div id="lc-unlock-reward" class="lc-unlock-banner hidden"></div>
+          <div class="go-stats-grid">
+            <div class="go-stat">
+              <span class="go-stat-label">TRANSFERS</span>
+              <span id="lc-score" class="go-stat-val">0</span>
+            </div>
+            <div class="go-stat">
+              <span class="go-stat-label">CRYSTALS</span>
+              <span id="lc-crystals" class="go-stat-val gold">+0</span>
+            </div>
+            <div class="go-stat wide">
+              <span class="go-stat-label">CLEAR BONUS</span>
+              <span id="lc-reward" class="go-stat-val cyan">+15 ◆</span>
+            </div>
+          </div>
+          <div class="modal-stack">
+            <button id="btn-next-level" class="btn-primary full" data-i18n="nextLevel">NEXT LEVEL</button>
+            <button id="btn-lc-retry" class="btn-secondary full" data-i18n="replay">REPLAY</button>
+            <button id="btn-lc-menu" class="btn-ghost full" data-i18n="levelSelect">LEVEL SELECT</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LEVELS MODAL -->
+      <div id="modal-levels" class="modal-backdrop hidden">
+        <div class="modal-card wide-card">
+          <div class="modal-header">
+            <h2 class="modal-title" data-i18n="levelsTitle">SECTOR LEVELS</h2>
+            <div class="stat-pill">
+              <span class="stat-label">★</span>
+              <span id="levels-stars-total" class="stat-val">0 / 54</span>
+            </div>
+            <button class="btn-close" data-close-modal aria-label="Close">✕</button>
+          </div>
+          <div class="mission-bar-wrap levels-progress-wrap">
+            <div id="levels-star-bar" class="mission-bar"></div>
+          </div>
+          <div id="levels-diff-tabs" class="diff-filter-row">
+            <button class="diff-filter active" data-diff-filter="ALL">ALL</button>
+            <button class="diff-filter" data-diff-filter="EASY">EASY</button>
+            <button class="diff-filter" data-diff-filter="NORMAL">NORMAL</button>
+            <button class="diff-filter" data-diff-filter="HARD">HARD</button>
+            <button class="diff-filter" data-diff-filter="EXPERT">EXPERT</button>
+            <button class="diff-filter" data-diff-filter="INSANE">INSANE</button>
+          </div>
+          <div id="levels-list" class="card-list"></div>
+        </div>
+      </div>
+
+      <!-- HANGAR MODAL -->
+      <div id="modal-hangar" class="modal-backdrop hidden">
+        <div class="modal-card wide-card">
+          <div class="modal-header">
+            <div class="modal-title-wrap">
+              <span class="modal-title-icon cyan">
+                <svg class="ui-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10 2.5 16 15.5 10 13 4 15.5z"/>
+                </svg>
+              </span>
+              <h2 class="modal-title" data-i18n="hangarTitle">HANGAR</h2>
+            </div>
+            <button class="btn-close" data-close-modal aria-label="Close">✕</button>
+          </div>
+          <div class="shop-tabs">
+            <button id="tab-hangar-ships" class="shop-tab active" data-i18n="tabShips">SHIPS</button>
+            <button id="tab-hangar-skins" class="shop-tab" data-i18n="tabSkins">SKINS</button>
+            <button id="tab-hangar-themes" class="shop-tab" data-i18n="tabThemes">THEMES</button>
+          </div>
+          <div id="hangar-list" class="card-list"></div>
+          <div id="hangar-skins-list" class="card-list hidden"></div>
+          <div id="hangar-themes-list" class="card-list hidden"></div>
+          <button id="btn-browse-catalog" class="btn-secondary full">Browse ships</button>
+        </div>
+      </div>
+
+      <!-- SHOP MODAL -->
+      <div id="modal-shop" class="modal-backdrop hidden">
+        <div class="modal-card wide-card">
+          <div class="modal-header">
+            <div class="modal-title-wrap">
+              <span class="modal-title-icon gold">
+                <svg class="ui-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="10,2.5 16.5,8 10,17.5 3.5,8"/>
+                  <path d="M3.5 8h13M10 2.5v15"/>
+                </svg>
+              </span>
+              <h2 class="modal-title" data-i18n="shopTitle">BLACK MARKET</h2>
+            </div>
+            <div class="modal-header-right">
+              <div class="stat-pill crystal-pill">
+                <svg class="ui-svg crystal-svg" viewBox="0 0 16 16" aria-hidden="true">
+                  <polygon points="8,1 14,8 8,15 2,8" fill="currentColor" opacity="0.22" stroke="currentColor" stroke-width="1.5"/>
+                  <polygon points="8,3.6 11.4,8 8,12.4 4.6,8" fill="currentColor"/>
+                </svg>
+                <span id="shop-crystals" class="stat-val">0</span>
+              </div>
+              <button class="btn-close" data-close-modal aria-label="Close">✕</button>
+            </div>
+          </div>
+          <div class="shop-tabs">
+            <button id="tab-shop-ships" class="shop-tab active" data-i18n="tabShips">SHIPS</button>
+            <button id="tab-shop-skins" class="shop-tab" data-i18n="tabSkins">SKINS</button>
+            <button id="tab-shop-themes" class="shop-tab" data-i18n="tabThemes">THEMES</button>
+            <button id="tab-shop-upgrades" class="shop-tab" data-i18n="tabUpgrades">UPGRADES</button>
+          </div>
+          <div id="shop-list" class="card-list"></div>
+          <div id="shop-skins-list" class="card-list hidden"></div>
+          <div id="shop-themes-list" class="card-list hidden"></div>
+          <div id="shop-upgrades-list" class="card-list hidden"></div>
+        </div>
+      </div>
+
+      <!-- LEADERBOARD / RANKS MODAL -->
+      <div id="modal-ranks" class="modal-backdrop hidden">
+        <div class="modal-card wide-card">
+          <div class="modal-header">
+            <h2 class="modal-title" data-i18n="ranksTitle">GALACTIC RANKS</h2>
+            <button class="btn-close" data-close-modal aria-label="Close">✕</button>
+          </div>
+          <div class="ranks-header-sub">
+            <p id="ranks-subtitle" class="modal-subtitle">Saved pilot scores &amp; starter community ranks</p>
+            <button id="btn-ranks-edit-name" class="btn-sm btn-ghost edit-name-pill" title="Edit your pilot callsign">✏️ EDIT YOUR NAME</button>
+          </div>
+          <div id="ranks-list" class="card-list"></div>
+        </div>
+      </div>
+
+      <!-- IN-APP REVIEW / FEEDBACK MODAL -->
+      <div id="modal-review" class="modal-backdrop hidden">
+        <div class="modal-card compact">
+          <div class="new-best-tag">PILOT FEEDBACK</div>
+          <h2 class="modal-title">ENJOYING ORBIT HEIST?</h2>
+          <p class="modal-subtitle">Your 5★ rating helps new pilots discover ORBIT HEIST on the store!</p>
+          <div class="modal-stack">
+            <button id="btn-review-rate" class="btn-gold full">★ RATE 5 STARS</button>
+            <button id="btn-review-later" class="btn-ghost full">MAYBE LATER</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MISSIONS / REWARDS MODAL -->
+      <div id="modal-missions" class="modal-backdrop hidden">
+        <div class="modal-card wide-card">
+          <div class="modal-header">
+            <div class="modal-title-wrap">
+              <span class="modal-title-icon magenta">
+                <svg class="ui-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="10" cy="8.5" r="4.8"/>
+                  <path d="M7.5 12.8 6.5 17.5 10 15.6 13.5 17.5 12.5 12.8"/>
+                </svg>
+              </span>
+              <h2 class="modal-title" data-i18n="rewardsTitle">REWARDS</h2>
+            </div>
+            <button class="btn-close" data-close-modal aria-label="Close">✕</button>
+          </div>
+          <div class="shop-tabs">
+            <button id="tab-rew-daily" class="shop-tab active" data-i18n="tabDaily">DAILY</button>
+            <button id="tab-rew-streak" class="shop-tab" data-i18n="tabLogin">LOGIN</button>
+            <button id="tab-rew-medals" class="shop-tab" data-i18n="tabMedals">MEDALS</button>
+          </div>
+          <div id="missions-list" class="card-list"></div>
+          <div id="streak-list" class="streak-grid hidden"></div>
+          <div id="medals-list" class="card-list hidden"></div>
+        </div>
+      </div>
+
+      <!-- PLAYER PROFILE & ACCOUNT MODAL -->
+      <div id="modal-pilot" class="modal-backdrop hidden">
+        <div class="modal-card wide-card">
+          <div class="modal-header">
+            <div class="modal-title-wrap">
+              <span class="modal-title-icon cyan">
+                <svg class="ui-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="10" cy="7" r="3.2"/>
+                  <path d="M4.2 16.5c.8-2.9 3-4.3 5.8-4.3s5 1.4 5.8 4.3"/>
+                </svg>
+              </span>
+              <h2 class="modal-title" data-i18n="pilotTitle">PLAYER PROFILE</h2>
+            </div>
+            <button class="btn-close" data-close-modal aria-label="Close">✕</button>
+          </div>
+          <div class="pilot-summary-card">
+            <div class="ship-card-left">
+              <div id="pilot-avatar-box" aria-hidden="true"></div>
+              <div>
+                <div class="pilot-callsign-edit-row">
+                  <div id="pilot-callsign-display" class="pilot-callsign">ACE-01</div>
+                  <button id="btn-edit-callsign" class="btn-icon-inline" title="Change Player Name" aria-label="Change Name">
+                    <svg class="ui-svg edit-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M14 2.5a2.12 2.12 0 0 1 3 3L6.5 16 2 17l1-4.5L14 2.5z"/>
+                    </svg>
+                  </button>
+                </div>
+                <div id="pilot-rank-display" class="pilot-rank">ROOKIE PILOT</div>
+              </div>
+            </div>
+            <span id="pilot-mode-badge" class="power-pill cyan">GUEST</span>
+          </div>
+
+          <!-- Quick Name Editor Bar -->
+          <div id="pilot-callsign-editor" class="pilot-callsign-editor hidden">
+            <input id="input-edit-callsign" class="pilot-input" type="text" maxlength="14" placeholder="ENTER PLAYER NAME" />
+            <button id="btn-save-callsign" class="btn-sm btn-primary">SAVE</button>
+            <button id="btn-cancel-callsign" class="btn-sm btn-ghost">CANCEL</button>
+          </div>
+          <div class="pilot-stats-grid">
+            <div class="go-stat">
+              <span class="go-stat-label">BEST SCORE</span>
+              <span id="pilot-stat-best" class="go-stat-val cyan">0</span>
+            </div>
+            <div class="go-stat">
+              <span class="go-stat-label">TOTAL RUNS</span>
+              <span id="pilot-stat-runs" class="go-stat-val">0</span>
+            </div>
+            <div class="go-stat">
+              <span class="go-stat-label">LEVEL STARS</span>
+              <span id="pilot-stat-stars" class="go-stat-val gold">0</span>
+            </div>
+            <div class="go-stat">
+              <span class="go-stat-label">STOLEN ◆</span>
+              <span id="pilot-stat-crystals" class="go-stat-val gold">0</span>
+            </div>
+          </div>
+
+          <div id="pilot-auth-section" class="pilot-auth-box">
+            <div id="pilot-signedin-panel" class="pilot-signedin-panel hidden">
+              <div class="pilot-signedin-info">
+                <span class="pilot-dot"></span>
+                <div>
+                  <div class="pilot-section-title" style="margin-bottom:2px">ACCOUNT LINKED</div>
+                  <div class="pilot-hint" style="margin-bottom:0">Progress auto-saves under <strong id="pilot-active-name">ACE-01</strong>.</div>
+                </div>
+              </div>
+              <div class="pilot-btn-row" style="margin-bottom:0">
+                <button id="btn-pilot-switch-toggle" type="button" class="btn-sm btn-secondary" data-i18n="switchAccountBtn">SWITCH ACCOUNT</button>
+                <button id="btn-pilot-logout" type="button" class="btn-sm btn-danger-outline" data-i18n="signOutBtn">SIGN OUT</button>
+              </div>
+            </div>
+
+            <div id="pilot-auth-form-card">
+              <div class="shop-tabs pilot-auth-tabs">
+                <button id="tab-auth-signin" type="button" class="shop-tab active" data-i18n="tabSignIn">SIGN IN</button>
+                <button id="tab-auth-signup" type="button" class="shop-tab" data-i18n="tabSignUp">CREATE ACCOUNT</button>
+              </div>
+              <p id="pilot-auth-hint" class="pilot-hint">Save progress online or sync across multiple devices.</p>
+              <div class="pilot-form-stack">
+                <input id="input-pilot-callsign" class="pilot-input" type="text" maxlength="14" autocomplete="username" placeholder="PLAYER NAME / USERNAME" />
+                <div class="pilot-pin-wrap">
+                  <input id="input-pilot-pin" class="pilot-input" type="password" maxlength="12" autocomplete="current-password" placeholder="PIN CODE (4+ digits)" />
+                  <button id="btn-toggle-pin" type="button" class="btn-pin-eye" aria-label="Show or hide PIN">SHOW</button>
+                </div>
+                <div id="pilot-pin-confirm-wrap" class="hidden">
+                  <input id="input-pilot-pin-confirm" class="pilot-input" type="password" maxlength="12" autocomplete="new-password" placeholder="CONFIRM PIN CODE" />
+                </div>
+              </div>
+              <div class="pilot-btn-row">
+                <button id="btn-pilot-login" type="button" class="btn-primary full" data-i18n="signInBtn">SIGN IN</button>
+              </div>
+            </div>
+
+            <div id="pilot-auth-msg" class="pilot-msg hidden"></div>
+
+            <div id="pilot-saved-wrap" class="pilot-saved-wrap hidden">
+              <div class="pilot-section-title">SAVED PLAYERS ON DEVICE</div>
+              <div id="pilot-saved-accounts" class="pilot-saved-row"></div>
+            </div>
+
+            <div class="pilot-backup-box">
+              <div class="pilot-section-title">SAVE BACKUP &amp; RESTORE CODE</div>
+              <div class="pilot-btn-row">
+                <button id="btn-export-save" type="button" class="btn-sm btn-secondary" data-i18n="copySaveCode">COPY SAVE CODE</button>
+                <button id="btn-import-save" type="button" class="btn-sm btn-gold" data-i18n="restoreCode">RESTORE CODE</button>
+              </div>
+              <input id="input-import-save" class="pilot-input full" type="text" placeholder="Paste backup code here..." />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SETTINGS MODAL -->
+      <div id="modal-settings" class="modal-backdrop hidden">
+        <div class="modal-card compact">
+          <div class="modal-header">
+            <div class="modal-title-wrap">
+              <span class="modal-title-icon violet">
+                <svg class="ui-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="10" cy="10" r="2.7"/>
+                  <path d="M10 2.6v1.8M10 15.6v1.8M4.8 4.8l1.3 1.3M13.9 13.9l1.3 1.3M2.6 10h1.8M15.6 10h1.8M4.8 15.2l1.3-1.3M13.9 6.1l1.3-1.3"/>
+                </svg>
+              </span>
+              <h2 class="modal-title" data-i18n="settingsTitle">SETTINGS</h2>
+            </div>
+            <button class="btn-close" data-close-modal aria-label="Close">✕</button>
+          </div>
+
+          <div class="settings-section-label">AUDIO</div>
+          <div class="settings-list">
+            <label class="setting-row">
+              <span class="setting-label-wrap">
+                <svg class="setting-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11,4 6,8 3,8 3,12 6,12 11,16"/><path d="M14.5 7.5a3.5 3.5 0 0 1 0 5"/></svg>
+                <span id="label-sound-fx">Sound Effects</span>
+              </span>
+              <input id="toggle-sound" class="switch-input" type="checkbox" />
+            </label>
+            <label class="setting-row">
+              <span class="setting-label-wrap">
+                <span id="label-sfx-vol">SFX Volume</span>
+                <span id="val-sfx-vol" class="setting-val-pill">85%</span>
+              </span>
+              <input id="range-sfx-vol" class="vol-slider" type="range" min="0" max="100" step="5" />
+            </label>
+            <label class="setting-row">
+              <span class="setting-label-wrap">
+                <svg class="setting-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 15V5l8-1.5V13.5"/><circle cx="6" cy="15" r="2"/><circle cx="14" cy="13.5" r="2"/></svg>
+                <span id="label-music-toggle">Synthwave Music</span>
+              </span>
+              <input id="toggle-music" class="switch-input" type="checkbox" />
+            </label>
+            <label class="setting-row">
+              <span class="setting-label-wrap">
+                <span id="label-music-vol">Music Volume</span>
+                <span id="val-music-vol" class="setting-val-pill">75%</span>
+              </span>
+              <input id="range-music-vol" class="vol-slider" type="range" min="0" max="100" step="5" />
+            </label>
+            <div class="setting-row music-upload-row">
+              <span class="setting-label-wrap">
+                <svg class="setting-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12V4m0 0-3 3m3-3 3 3"/><path d="M4 13.5v2A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg>
+                <span>Custom Music</span>
+              </span>
+              <div class="music-upload-actions">
+                <label class="btn-sm btn-secondary upload-btn">
+                  LOAD MP3
+                  <input id="input-custom-music" type="file" accept="audio/*" hidden />
+                </label>
+                <button id="btn-clear-music" class="btn-sm btn-ghost hidden">RESET</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-section-label">CONTROLS &amp; SYSTEM</div>
+          <div class="settings-list">
+            <label class="setting-row">
+              <span class="setting-label-wrap">
+                <svg class="setting-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="3" width="7" height="14" rx="1.5"/><path d="M3.5 7v6M16.5 7v6"/></svg>
+                <span id="label-vibration">Haptic Vibration</span>
+              </span>
+              <input id="toggle-vibration" class="switch-input" type="checkbox" />
+            </label>
+          </div>
+
+          <div class="settings-footer-actions">
+            <button id="btn-reset-save" class="btn-danger-outline" data-i18n="resetProgress">RESET PROGRESS</button>
+            <button id="btn-privacy" type="button" class="privacy-pill-btn" data-i18n="privacyPolicy">PRIVACY POLICY</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PRIVACY MODAL -->
+      <div id="modal-privacy" class="modal-backdrop hidden">
+        <div class="modal-card wide-card">
+          <div class="modal-header">
+            <h2 class="modal-title" data-i18n="privacyTitle">PRIVACY</h2>
+            <button class="btn-close" data-close-modal aria-label="Close">✕</button>
+          </div>
+          <div class="card-list">
+            <div class="ship-card">
+              <div>
+                <div class="ship-name">LOCAL SAVE DATA</div>
+                <div class="ship-meta">Best score, crystals, ships, upgrades, and preferences are saved locally in your browser storage. Use Reset Progress to clear them anytime.</div>
+              </div>
+            </div>
+            <div class="ship-card">
+              <div>
+                <div class="ship-name">NO PERSONAL TRACKING</div>
+                <div class="ship-meta">ORBIT HEIST does not collect personal information. Platform ads and analytics follow the host portal privacy policy.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- GUIDE / HOW TO PLAY MODAL -->
+      <div id="modal-practice" class="modal-backdrop hidden">
+        <div class="modal-card compact">
+          <h2 class="modal-title" data-i18n="practiceJump">Practice first jump</h2>
+          <p id="practice-feedback" class="modal-subtitle"></p>
+          <div class="modal-stack">
+            <button id="btn-practice-again" class="btn-primary full" data-i18n="practiceAgain">Try again</button>
+            <button id="btn-practice-menu" class="btn-secondary full" data-i18n="mainMenu">Main menu</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="modal-guide" class="modal-backdrop hidden">
+        <div class="modal-card wide-card">
+          <div class="modal-header">
+            <h2 class="modal-title" data-i18n="guideTitle">FLIGHT BRIEF</h2>
+            <button class="btn-close" data-close-modal aria-label="Close">✕</button>
+          </div>
+          <button id="btn-practice-jump" class="btn-primary full practice-launch" data-i18n="practiceJump">Practice first jump</button>
+          <div class="card-list guide-list">
+            <div class="ship-card">
+              <div>
+                <div class="ship-name">TAP OR SPACE TO LAUNCH</div>
+                <div class="ship-meta">Time your tap as your ship aims toward the next planet's glowing capture ring.</div>
+              </div>
+            </div>
+            <div class="ship-card">
+              <div>
+                <div class="ship-name">HEAT MULTIPLIER (x1 → x4)</div>
+                <div class="ship-meta">Quick launches, skips, and Bullseye landings heat up your multiplier for bonus crystals.</div>
+              </div>
+            </div>
+            <div class="ship-card">
+              <div>
+                <div class="ship-name">CRYSTALS &amp; WORMHOLES</div>
+                <div class="ship-meta">Cyan = +1◆ · Gold = +5◆ · Magenta = Shield / Magnet / Slow-Mo · Vortex Planets warp +3 ahead!</div>
+              </div>
+            </div>
+            <div class="ship-card">
+              <div>
+                <div class="ship-name">DEEP SPACE HAZARDS</div>
+                <div class="ship-meta">Dodge asteroids, red sentry moons, black hole cores, pulsing laser gates, and collapsing amber orbits.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DESKTOP RIGHT MISSION & SECTOR CONSOLE -->
+    <aside id="desktop-hud-right" class="desktop-console desktop-right" aria-label="Mission & Tactical Console">
+      <div class="desktop-card glassmorphic">
+        <div class="card-header-row">
+          <svg class="ui-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="10,2 12.4,6.8 17.6,7.5 13.8,11.2 14.7,16.4 10,13.9 5.3,16.4 6.2,11.2 2.4,7.5 7.6,6.8"/></svg>
+          <span class="card-eyebrow">SECTOR PROGRESSION</span>
+        </div>
+        <div class="desktop-sectors-body">
+          <div class="dt-sector-item active" data-sector="1">
+            <span class="dt-sec-tag">SEC I</span>
+            <span class="dt-sec-name">ORBIT ROOKIE</span>
+            <span class="dt-sec-status">CLEAR</span>
+          </div>
+          <div class="dt-sector-item" data-sector="2">
+            <span class="dt-sec-tag">SEC II</span>
+            <span class="dt-sec-name">ASTEROID ALLEY</span>
+            <span class="dt-sec-status">READY</span>
+          </div>
+          <div class="dt-sector-item" data-sector="3">
+            <span class="dt-sec-tag">SEC III</span>
+            <span class="dt-sec-name">UNSTABLE CORE</span>
+            <span class="dt-sec-status">BOSS</span>
+          </div>
+          <div class="dt-sector-item" data-sector="4">
+            <span class="dt-sec-tag">SEC IV</span>
+            <span class="dt-sec-name">EVENT HORIZON</span>
+            <span class="dt-sec-status">LOCKED</span>
+          </div>
+          <div class="dt-sector-item" data-sector="5">
+            <span class="dt-sec-tag">SEC V</span>
+            <span class="dt-sec-name">LASER GAUNTLET</span>
+            <span class="dt-sec-status">LOCKED</span>
+          </div>
+          <div class="dt-sector-item" data-sector="6">
+            <span class="dt-sec-tag">SEC VI</span>
+            <span class="dt-sec-name">GRAND HEIST</span>
+            <span class="dt-sec-status">APEX</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- GALAXY TOP PILOTS -->
+      <div class="desktop-card glassmorphic">
+        <div class="card-header-row">
+          <svg class="ui-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.5 2.5"/></svg>
+          <span class="card-eyebrow">GALAXY ACE PILOTS</span>
+        </div>
+        <div id="desktop-ranks-list" class="desktop-ranks-list">
+          <div class="dt-rank-row gold"><span class="dt-pos">#1</span><span class="dt-pilot-name">AARAV-09</span><span class="dt-score">46</span></div>
+          <div class="dt-rank-row silver"><span class="dt-pos">#2</span><span class="dt-pilot-name">LEOPLAYZ</span><span class="dt-score">34</span></div>
+          <div class="dt-rank-row bronze"><span class="dt-pos">#3</span><span class="dt-pilot-name">MIA-SKY</span><span class="dt-score">25</span></div>
+          <div class="dt-rank-row user"><span class="dt-pos">YOU</span><span id="dt-user-callsign" class="dt-pilot-name">ACE-01</span><span id="dt-user-score" class="dt-score">0</span></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="src/config.js"></script>
+  <script src="src/i18n.js"></script>
+  <script src="src/storage.js"></script>
+  <script src="src/audio.js"></script>
+  <script src="src/entities.js"></script>
+  <script src="src/engine.js"></script>
+  <script src="src/renderer.js"></script>
+  <script src="src/crazygames.js"></script>
+  <script src="src/y8.js"></script>
+  <script src="src/platform.js"></script>
+  <script src="src/ui.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>
+

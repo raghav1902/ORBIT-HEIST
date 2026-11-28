@@ -1,0 +1,55 @@
+ORBIT HEIST — Y8 Studio listing
+
+Game title
+Orbit Heist
+
+Description
+Your ship circles a planet until you launch. Watch the dotted line, release toward the next orbit, and pick up crystals along the way. Aim for a clean capture, skip a planet if the angle is right, or risk one more turn on an unstable orbit. Chase a high score in Endless or take on Sector Levels to unlock new gear.
+
+Instructions
+Desktop: Click the playfield or press Space or Up Arrow to launch. Press P or Escape to pause or resume.
+Mobile: Tap the playfield to launch. Tap the pause icon to pause.
+Aim the dotted line inside the next planet's ring. Open Flight Brief and choose Practice first jump to rehearse the timing. Practice can be repeated without spending crystals.
+
+Content safety
+Contains Blood: No
+Casino theme/gameplay: No
+
+Supported platforms
+Desktop: Yes
+Mobile: Yes
+Preferred mobile orientation: Both orientations. If the portal offers a single orientation only, select Landscape.
+Mobile platforms: Android & iOS (HTML5 touch controls; physical Android and iOS validation pending)
+
+Game features for this submission
+Online Save: Leave unchecked. Pilot progress is stored locally.
+Leaderboards: Leave unchecked. The active rankings screen shows local pilots and built-in rivals. A Y8 global table has not been configured.
+Achievements: Leave unchecked for Y8 platform achievements. In-game medals are available locally.
+Local Multiplayer: No
+Online Multiplayer: No
+Picture Posting: No
+
+AI declaration
+The game was developed with AI assistance: Yes.
+The game is primarily created using generative AI: The owner should answer based on the full development history.
+The game uses AI-generated graphics, music or other assets: The current game includes AI-assisted procedural planet artwork drawn in code. Disclose this in the assets field or declaration notes, and include any other AI-created assets used in earlier development. The submission images and video were captured from the game.
+
+Y8 credentials
+Game ID: 292921
+App ID: 6af6e6a22bd3a5a66dd1f1e9
+
+Upload mapping
+Build: Orbit Heist - Y8.zip
+Standard Screenshot: both Standard Screenshot PNGs (760x570)
+Widescreen Screenshot: both Widescreen Screenshot JPGs (1280x720)
+Landscape Promo: Landscape Promo 1920x1080.png
+Portrait Promo: Portrait Promo 1080x1920.png
+Game Card Promo: Game Card Promo 760x570.png
+Gameplay Video: Gameplay 1280x720.mp4 — one continuous 20-second run, 30 fps, silent, H.264.
+Optional custom 4:3 video: Optional 4x3 Gameplay 960x720.mp4 — same run, center crop. The 480x360 and 480x270 versions displayed by Y8 are portal-generated previews.
+
+Pre-submission platform check
+Use the Y8 Studio preview to test sign-in and a real ad impression. Confirm that finishing a rewarded ad grants the reward once and dismissing it returns to the game. Local automated checks do not verify ad fill, account permissions or Y8 approval.
+
+Media guidelines: https://docs.y8.com/studio/media/
+SDK guide: https://docs.y8.com/sdk/intro/

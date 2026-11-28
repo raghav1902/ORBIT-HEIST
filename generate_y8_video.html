@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Video Generator</title>
+</head>
+<body style="background:#000; color:#fff; font-family:sans-serif; text-align:center; padding-top:40px;">
+    <h2>ORBIT HEIST 18-Second Y8 Gameplay Video Generator</h2>
+    <p id="status">Click button to generate video file directly in your browser:</p>
+    <button id="record-btn" style="padding:16px 32px; font-size:20px; font-weight:bold; background:#00e5ff; color:#000; border:none; border-radius:8px; cursor:pointer;">
+        🎬 GENERATE 18s GAMEPLAY VIDEO (.MP4 / .WEBM)
+    </button>
+    <div id="progress" style="margin-top:20px; font-size:18px; color:#ffe600;"></div>
+    <div style="margin-top:20px;">
+        <canvas id="rec-canvas" width="1280" height="720" style="border:2px solid #333; max-width:640px; display:none;"></canvas>
+    </div>
+
+    <script>
+    const btn = document.getElementById('record-btn');
+    const status = document.getElementById('status');
+    const prog = document.getElementById('progress');
+    const canvas = document.getElementById('rec-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let planets = [
+        { x: 300, y: 360, r: 60, color: '#00e5ff', name: 'CYAN PRIME' },
+        { x: 640, y: 360, r: 75, color: '#ff2d55', name: 'ARES RED' },
+        { x: 980, y: 360, r: 65, color: '#ffe600', name: 'SOLARIS' }
+    ];
+
+    let currentPlanetIdx = 0;
+    let angle = 0;
+    let orbitDist = 140;
+    let inFlight = false;
+    let shipX = 0, shipY = 0;
+    let flightVx = 0, flightVy = 0;
+    let score = 0;
+    let combo = 1;
+    let crystals = [];
+    let particles = [];
+
+    for (let i = 0; i < 60; i++) {
+        crystals.push({
+            x: Math.random() * 1200 + 40,
+            y: Math.random() * 640 + 40,
+            collected: false
+        });
+    }
+
+    function drawScene(timeSec) {
+        ctx.fillStyle = '#050711';
+        ctx.fillRect(0, 0, 1280, 720);
+
+        // Stars
+        ctx.fillStyle = 'rgba(255,255,255,0.4)';
+        for (let i = 0; i < 50; i++) {
+            let sx = (i * 137.5) % 1280;
+            let sy = (i * 293.7 + timeSec * 20) % 720;
+            ctx.fillRect(sx, sy, 2, 2);
+        }
+
+        // Draw planets
+        planets.forEach((p, idx) => {
+            // Atmosphere
+            let grad = ctx.createRadialGradient(p.x, p.y, p.r * 0.8, p.x, p.y, p.r * 1.8);
+            grad.addColorStop(0, p.color);
+            grad.addColorStop(1, 'transparent');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r * 1.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Core
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Orbit line
+            ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+            ctx.setLineDash([6, 6]);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, orbitDist, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        });
+
+        // Update ship
+        let p = planets[currentPlanetIdx];
+        if (!inFlight) {
+            angle += 0.055;
+            shipX = p.x + Math.cos(angle) * orbitDist;
+            shipY = p.y + Math.sin(angle) * orbitDist;
+
+            // Auto slingshot when facing next planet
+            let nextP = planets[(currentPlanetIdx + 1) % planets.length];
+            let targetAngle = Math.atan2(nextP.y - shipY, nextP.x - shipX);
+            let velAngle = angle + Math.PI / 2;
+            let diff = Math.abs(Math.sin(velAngle - targetAngle));
+            if (diff < 0.12 && Math.cos(velAngle - targetAngle) > 0.85) {
+                inFlight = true;
+                flightVx = Math.cos(velAngle) * 9.5;
+                flightVy = Math.sin(velAngle) * 9.5;
+                combo++;
+                score += 150 * combo;
+            }
+        } else {
+            shipX += flightVx;
+            shipY += flightVy;
+
+            // Check if captured by next planet
+            let nextIdx = (currentPlanetIdx + 1) % planets.length;
+            let nextP = planets[nextIdx];
+            let dist = Math.hypot(shipX - nextP.x, shipY - nextP.y);
+            if (dist < orbitDist + 20) {
+                inFlight = false;
+                currentPlanetIdx = nextIdx;
+                angle = Math.atan2(shipY - nextP.y, shipX - nextP.x);
+            }
+        }
+
+        // Draw crystals
+        crystals.forEach(c => {
+            if (!c.collected) {
+                if (Math.hypot(shipX - c.x, shipY - c.y) < 30) {
+                    c.collected = true;
+                    score += 50;
+                } else {
+                    ctx.fillStyle = '#00f0ff';
+                    ctx.save();
+                    ctx.translate(c.x, c.y);
+                    ctx.rotate(timeSec * 2);
+                    ctx.fillRect(-6, -6, 12, 12);
+                    ctx.restore();
+                }
+            }
+        });
+
+        // Draw Ship
+        ctx.save();
+        ctx.translate(shipX, shipY);
+        let shipHeading = inFlight ? Math.atan2(flightVy, flightVx) : angle + Math.PI / 2;
+        ctx.rotate(shipHeading);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(18, 0);
+        ctx.lineTo(-12, -9);
+        ctx.lineTo(-6, 0);
+        ctx.lineTo(-12, 9);
+        ctx.closePath();
+        ctx.fill();
+
+        // Engine flame
+        ctx.fillStyle = '#00ffff';
+        ctx.beginPath();
+        ctx.moveTo(-6, 0);
+        ctx.lineTo(-16 - Math.random() * 8, 0);
+        ctx.lineTo(-8, 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // HUD / Overlay
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 28px sans-serif';
+        ctx.fillText('ORBIT HEIST', 40, 60);
+
+        ctx.fillStyle = '#ffe600';
+        ctx.font = 'bold 24px sans-serif';
+        ctx.fillText('SCORE: ' + score, 40, 100);
+
+        ctx.fillStyle = '#00ffcc';
+        ctx.fillText('COMBO: x' + combo, 40, 140);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        ctx.font = '16px monospace';
+        ctx.fillText('ORBIT TIME: ' + timeSec.toFixed(1) + 's / 18.0s', 40, 180);
+    }
+
+    btn.onclick = async () => {
+        btn.disabled = true;
+        canvas.style.display = 'inline-block';
+        prog.textContent = 'Recording 18.0 seconds continuous gameplay... 0%';
+
+        const stream = canvas.captureStream(30);
+        let mimeType = 'video/webm';
+        if (MediaRecorder.isTypeSupported('video/mp4;codecs=avc1.42E01E')) {
+            mimeType = 'video/mp4;codecs=avc1.42E01E';
+        } else if (MediaRecorder.isTypeSupported('video/mp4')) {
+            mimeType = 'video/mp4';
+        }
+        console.log('Selected recorder mimeType:', mimeType);
+
+        const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4000000 });
+        const chunks = [];
+        recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+
+        let startTime = performance.now();
+        let totalDuration = 18000; // 18 seconds!
+
+        let animFrame;
+        function renderLoop() {
+            let elapsed = performance.now() - startTime;
+            let sec = elapsed / 1000;
+            drawScene(sec);
+
+            let pct = Math.min(100, Math.floor((elapsed / totalDuration) * 100));
+            prog.textContent = 'Recording continuous gameplay: ' + sec.toFixed(1) + 's / 18.0s (' + pct + '%)';
+
+            if (elapsed < totalDuration) {
+                animFrame = requestAnimationFrame(renderLoop);
+            } else {
+                recorder.stop();
+            }
+        }
+
+        recorder.onstop = () => {
+            cancelAnimationFrame(animFrame);
+            const blob = new Blob(chunks, { type: mimeType });
+            prog.innerHTML = '<b style="color:#00ff88;">✅ 18-SECOND VIDEO READY! Downloading now...</b>';
+            
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'orbit_heist_gameplay_18s.mp4';
+            document.body.appendChild(a);
+            a.click();
+
+            status.innerHTML = '👉 <b>Check your Downloads folder</b> for <code>orbit_heist_gameplay_18s.mp4</code> and upload it to Y8!';
+        };
+
+        recorder.start();
+        renderLoop();
+    };
+    </script>
+</body>
+</html>
+
